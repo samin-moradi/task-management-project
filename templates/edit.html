@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}ویرایش وظیفه{% endblock %}
+{% block content %}
+<h2>ویرایش وظیفه شماره {{ task["id"] }}</h2>
+<form method="post" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for e in errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+  <label for="title">عنوان *</label>
+  <input type="text" id="title" name="title" maxlength="{{ max_title }}" value="{{ title }}" data-counter="title-count">
+  <div class="counter" id="title-count"></div>
+  <label for="description">توضیحات (اختیاری)</label>
+  <textarea id="description" name="description" rows="4" maxlength="{{ max_desc }}" data-counter="desc-count">{{ description }}</textarea>
+  <div class="counter" id="desc-count"></div>
+  <div class="actions">
+    <button type="submit" class="btn">ذخیره تغییرات</button>
+    <a class="btn light" href="{{ url_for('index') }}">انصراف</a>
+  </div>
+</form>
+{% endblock %}

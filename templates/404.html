@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}صفحه یافت نشد{% endblock %}
+{% block content %}
+<div class="task">
+  <h3>صفحه مورد نظر پیدا نشد</h3>
+  <p>آدرس واردشده معتبر نیست.</p>
+  <a class="btn" href="{{ url_for('index') }}">بازگشت به فهرست وظایف</a>
+</div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for e in errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+  <label for="title">عنوان *</label>
+  <input type="text" id="title" name="title" maxlength="{{ max_title }}" value="{{ title }}" data-counter="title-count">
+  <div class="counter" id="title-count"></div>
+  <label for="description">توضیحات (اختیاری)</label>
+  <textarea id="description" name="description" rows="3" maxlength="{{ max_desc }}" data-counter="desc-count">{{ description }}</textarea>
+  <div class="counter" id="desc-count"></div>
+  <button type="submit" class="btn">ثبت وظیفه</button>
+</form>
+
+<h2>وظایف ثبت‌شده</h2>
+{% for t in tasks %}
+  {% set done = (t["status"] == status_done) %}
+  <div class="task {{ 'done' if done else '' }}">
+    <h3>{{ t["title"] }}</h3>
+    {% if t["description"] %}<p>{{ t["description"] }}</p>{% endif %}
+    <div class="meta">
+      شناسه: {{ t["id"] }} |
+      وضعیت: <span class="badge {{ 'done' if done else '' }}">{{ status_done if done else 'انجام‌نشده' }}</span> |
+      زمان ایجاد: {{ t["created_at"] }}
+    </div>
+    <div class="actions">
+      <form method="post" action="{{ url_for('toggle', task_id=t['id']) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn light">{{ 'بازگرداندن به انجام‌نشده' if done else 'علامت‌گذاری به‌عنوان انجام‌شده' }}</button>
+      </form>
+      <a class="btn light" href="{{ url_for('edit', task_id=t['id']) }}">ویرایش</a>
+      <form method="post" action="{{ url_for('delete', task_id=t['id']) }}"
+            onsubmit="return confirm('این وظیفه حذف شود؟');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn danger">حذف</button>
+      </form>
+    </div>
+  </div>
+{% else %}
+  <p class="empty">هنوز وظیفه‌ای ثبت نشده است.</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}مدیریت وظایف{% endblock %}</title>
+  <style>
+    :root { --dark: #5B3F8C; --mid: #8E6BBF; --light: #E6DCF5; --lighter: #F6F1FC; --border: #CDBBE8; }
+    * { box-sizing: border-box; }
+    body { font-family: Tahoma, sans-serif; background: var(--lighter); margin: 0; padding: 24px; color: #2b2340; }
+    .box { max-width: 680px; margin: 0 auto; }
+    h1 { text-align: center; color: var(--dark); border-bottom: 3px solid var(--mid); padding-bottom: 10px; }
+    h2 { color: var(--dark); background: var(--light); border-right: 6px solid var(--mid); padding: 8px 12px; border-radius: 6px; font-size: 18px; }
+    form.card, .task { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(91,63,140,.12); }
+    label { display: block; margin: 8px 0 4px; font-weight: bold; color: var(--dark); }
+    input[type=text], textarea { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; background: var(--lighter); }
+    input:focus, textarea:focus { outline: 2px solid var(--mid); background: #fff; }
+    .counter { font-size: 12px; color: #6d5d8a; text-align: left; margin-top: 2px; }
+    .counter.over { color: #b3261e; font-weight: bold; }
+    .btn { display: inline-block; margin-top: 10px; padding: 6px 16px; border: 0; border-radius: 6px; background: var(--mid); color: #fff; cursor: pointer; font-family: inherit; font-size: 14px; text-decoration: none; }
+    .btn:hover { background: var(--dark); }
+    .btn.light { background: var(--light); color: var(--dark); border: 1px solid var(--border); }
+    .btn.light:hover { background: var(--border); }
+    .btn.danger { background: #fff; color: #9b2c6f; border: 1px solid #d9b3e0; }
+    .btn.danger:hover { background: #f3e1f5; }
+    .msg { padding: 8px 12px; border-radius: 6px; margin-bottom: 10px; }
+    .msg.error { background: #f3e1f5; color: #7a1f8a; border: 1px solid #d9b3e0; }
+    .msg.success { background: var(--light); color: var(--dark); border: 1px solid var(--border); }
+    .task h3 { margin: 0 0 6px; color: var(--dark); word-break: break-word; }
+    .task p { margin: 0; word-break: break-word; white-space: pre-wrap; }
+    .task.done h3 { text-decoration: line-through; opacity: .65; }
+    .badge { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 12px; background: var(--lighter); border: 1px solid var(--border); color: var(--dark); }
+    .badge.done { background: var(--light); font-weight: bold; }
+    .meta { font-size: 12px; color: #6d5d8a; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .actions form { margin: 0; }
+    .empty { text-align: center; color: #6d5d8a; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>مدیریت وظایف</h1>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="msg {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </div>
+  <script>
+    // شمارنده کاراکتر برای فیلدهای دارای data-counter
+    document.querySelectorAll('[data-counter]').forEach(function (el) {
+      var out = document.getElementById(el.dataset.counter);
+      var max = parseInt(el.getAttribute('maxlength'), 10);
+      function update() {
+        out.textContent = el.value.length + ' / ' + max;
+        out.classList.toggle('over', el.value.length >= max);
+      }
+      el.addEventListener('input', update);
+      update();
+    });
+  </script>
+</body>
+</html>
