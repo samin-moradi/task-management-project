@@ -9,18 +9,23 @@
   <label for="description">توضیحات (اختیاری)</label>
   <textarea id="description" name="description" rows="3" maxlength="{{ max_desc }}" data-counter="desc-count">{{ description }}</textarea>
   <div class="counter" id="desc-count"></div>
+  <label for="priority">اولویت</label>
+  <select id="priority" name="priority">
+    {% for p in priorities %}<option value="{{ p }}" {% if p == priority %}selected{% endif %}>{{ p }}</option>{% endfor %}
+  </select>
   <button type="submit" class="btn">ثبت وظیفه</button>
 </form>
 
 <h2>وظایف ثبت‌شده</h2>
 {% for t in tasks %}
   {% set done = (t["status"] == status_done) %}
-  <div class="task {{ 'done' if done else '' }}">
+  <div class="task {{ 'done' if done else '' }}" data-priority="{{ t['priority'] }}">
     <h3>{{ t["title"] }}</h3>
     {% if t["description"] %}<p>{{ t["description"] }}</p>{% endif %}
     <div class="meta">
       شناسه: {{ t["id"] }} |
       وضعیت: <span class="badge {{ 'done' if done else '' }}">{{ status_done if done else 'انجام‌نشده' }}</span> |
+      اولویت: <span class="badge">{{ t["priority"] }}</span> |
       زمان ایجاد: {{ t["created_at"] }}
     </div>
     <div class="actions">
