@@ -9,23 +9,21 @@ from pathlib import Path
 from flask import (Flask, abort, flash, g, redirect, render_template,
                    request, session, url_for)
 
-# ---------------------------------------------------------------- تنظیمات
-MAX_TITLE = 100   # حداکثر طول عنوان (کاراکتر)
-MAX_DESC = 500    # حداکثر طول توضیحات (کاراکتر)
+MAX_TITLE = 100   
+MAX_DESC = 500    
 STATUS_TODO = "انجام‌نشده"
 STATUS_DONE = "انجام‌شده"
-MAX_ID = 2 ** 63 - 1  # بزرگ‌ترین شناسه قابل ذخیره در SQLite
+MAX_ID = 2 ** 63 - 1  
+PRIORITIES = ("Low", "Medium", "High")  
+DEFAULT_PRIORITY = "Medium"
 
 app = Flask(__name__)
 app.config["DATABASE"] = str(Path(__file__).with_name("tasks.db"))
-# کلید مخفی از متغیر محیطی SECRET_KEY خوانده می‌شود؛ در غیر این صورت هر بار
-# اجرا یک کلید تصادفی ساخته می‌شود.
+
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
 
-# ------------------------------------------------------------ حفاظت CSRF
 def csrf_token():
-    """توکن CSRF مخصوص نشست کاربر را برمی‌گرداند (در صورت نبود می‌سازد)."""
     token = session.get("csrf_token")
     if not token:
         token = secrets.token_hex(16)
@@ -38,7 +36,6 @@ app.jinja_env.globals["csrf_token"] = csrf_token
 
 @app.before_request
 def verify_csrf():
-    """هر درخواست POST باید توکن CSRF معتبر داشته باشد، وگرنه خطای ۴۰۰."""
     if request.method == "POST":
         sent = request.form.get("csrf_token", "").encode("utf-8")
         expected = session.get("csrf_token", "").encode("utf-8")
@@ -46,7 +43,6 @@ def verify_csrf():
             abort(400)
 
 
-# -------------------------------------------------------------- پایگاه داده
 def get_db():
     if "db" not in g:
         g.db = sqlite3.connect(app.config["DATABASE"])
@@ -62,7 +58,6 @@ def close_db(_exc):
 
 
 def init_db():
-    # closing() اتصال را حتماً می‌بندد (در ویندوز برای حذف فایل پایگاه داده لازم است)
     with closing(sqlite3.connect(app.config["DATABASE"])) as db:
         db.execute(
             """
@@ -71,15 +66,20 @@ def init_db():
                 title       TEXT NOT NULL,
                 description TEXT,
                 status      TEXT NOT NULL DEFAULT 'انجام‌نشده',
+                priority    TEXT NOT NULL DEFAULT 'Medium',
                 created_at  TEXT NOT NULL
             )
             """
         )
+        columns = [row[1] for row in db.execute("PRAGMA table_info(tasks)")]
+        if "priority" not in columns:
+            db.execute(
+                "ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'Medium'"
+            )
         db.commit()
 
 
 def get_task_or_none(task_id):
-    # شناسه بزرگ‌تر از حد SQLite هرگز وجود ندارد (جلوگیری از OverflowError)
     if task_id > MAX_ID:
         return None
     return get_db().execute(
@@ -87,13 +87,7 @@ def get_task_or_none(task_id):
     ).fetchone()
 
 
-# ------------------------------------------------------------ اعتبارسنجی
-def validate(title, description):
-    """عنوان و توضیحات را بررسی می‌کند و فهرست پیام‌های خطا را برمی‌گرداند.
-
-    این تابع هم برای ثبت وظیفه و هم برای ویرایش استفاده می‌شود تا قوانین
-    در همه جا یکسان باشند. (محدودیت طول عنوان در سمت سرور اعمال می‌شود.)
-    """
+def validate(title, description, priority=DEFAULT_PRIORITY):
     errors = []
     if not title:
         errors.append("عنوان وظیفه نمی‌تواند خالی باشد.")
@@ -109,24 +103,27 @@ def validate(title, description):
             f"توضیحات نباید بیشتر از {MAX_DESC} کاراکتر باشد "
             f"(طول فعلی: {len(description)})."
         )
+    if priority not in PRIORITIES:
+        errors.append("اولویت نامعتبر است؛ فقط Low، Medium یا High مجاز است.")
     return errors
 
 
-# ------------------------------------------------------------------- صفحات
 @app.route("/", methods=["GET", "POST"])
 def index():
     errors = []
     title = description = ""
+    priority = DEFAULT_PRIORITY
     if request.method == "POST":
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
-        errors = validate(title, description)
+        priority = request.form.get("priority", DEFAULT_PRIORITY)
+        errors = validate(title, description, priority)
         if not errors:
             db = get_db()
             db.execute(
-                "INSERT INTO tasks (title, description, status, created_at) "
-                "VALUES (?, ?, ?, ?)",
-                (title, description or None, STATUS_TODO,
+                "INSERT INTO tasks (title, description, status, priority, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (title, description or None, STATUS_TODO, priority,
                  datetime.now().strftime("%Y-%m-%d %H:%M")),
             )
             db.commit()
@@ -135,6 +132,7 @@ def index():
     tasks = get_db().execute("SELECT * FROM tasks ORDER BY id DESC").fetchall()
     return render_template("index.html", tasks=tasks, errors=errors,
                            title=title, description=description,
+                           priority=priority, priorities=PRIORITIES,
                            max_title=MAX_TITLE, max_desc=MAX_DESC,
                            status_done=STATUS_DONE)
 
@@ -149,21 +147,25 @@ def edit(task_id):
     errors = []
     title = task["title"]
     description = task["description"] or ""
+    priority = task["priority"]
     if request.method == "POST":
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
-        errors = validate(title, description)
+        priority = request.form.get("priority", task["priority"])
+        errors = validate(title, description, priority)
         if not errors:
             db = get_db()
             db.execute(
-                "UPDATE tasks SET title = ?, description = ? WHERE id = ?",
-                (title, description or None, task_id),
+                "UPDATE tasks SET title = ?, description = ?, priority = ? "
+                "WHERE id = ?",
+                (title, description or None, priority, task_id),
             )
             db.commit()
             flash("وظیفه با موفقیت ویرایش شد.", "success")
             return redirect(url_for("index"))
     return render_template("edit.html", task=task, errors=errors,
                            title=title, description=description,
+                           priority=priority, priorities=PRIORITIES,
                            max_title=MAX_TITLE, max_desc=MAX_DESC)
 
 
@@ -201,5 +203,4 @@ def not_found(_e):
 init_db()
 
 if __name__ == "__main__":
-    # حالت اشکال‌زدایی فقط با تنظیم متغیر محیطی FLASK_DEBUG=1 روشن می‌شود
     app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
